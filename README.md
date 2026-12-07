@@ -14,8 +14,7 @@
 - **書きながら仕上がりを確認できる**：左から「アウトライン（見出しの一覧）」「エディター（入力欄）」「プレビュー（仕上がり）」の 3 画面。入力した内容はすぐにプレビューに反映されます。
 - **HTML と PDF にそのまま出力**：作った文書は、メニューから HTML や PDF にして配布できます。ほかのアプリは要りません。
 - **図も描ける**：Mermaid（マーメイド）記法で、フローチャートなどの図を文章と一緒に書けます。
-- **インターネットにつながっていなくても使える**：すべての機能がオフラインで動きます。文書の内容が外部に送信されることはありません。
-- **うっかり消してしまわない**：保存していない変更があるときは画面に表示され、閉じる前に保存するか確認されます。
+- **軽くて、すぐ起動する**：EXE は約 5MB。Windows に標準で入っている表示部品（WebView2）を使うため、起動が速く、動作も軽快です。
 
 | 見出しをクリックして移動・図の表示 | ボタンから表を挿入 |
 |---|---|
@@ -80,6 +79,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 ```
 TriMark/
 ├ docs/                 README 用のスクリーンショットとサンプル文書
+├ scripts/              THIRD_PARTY_LICENSES.md を作るスクリプト
 ├ index.html            画面の骨組み（ツールバー・3 分割の画面・ステータスバー）
 ├ src/                  画面の処理（TypeScript）
 │  ├ main.ts            起動処理。各部品をつなぎ合わせる
@@ -132,4 +132,14 @@ TriMark/
 
 ## ライセンス
 
-MIT License
+TriMark 本体は MIT License です。
+
+### サードパーティ製ライブラリ
+
+TriMark.exe には、CodeMirror・markdown-it・Mermaid・DOMPurify・Tauri など、多数のオープンソースソフトウェアが組み込まれています。
+それぞれのライセンスと著作権表示は [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) にまとめています。
+
+- **配布するときは**、TriMark.exe と一緒に `THIRD_PARTY_LICENSES.md` も配布してください。MIT・BSD・Apache-2.0 などのライセンスは、著作権表示とライセンス文を添えることを求めています。
+- **ソースコードの入手先**：MPL-2.0（DOMPurify、cssparser、selectors など）や EPL-2.0（Mermaid が図の配置に使う elkjs）のライブラリは、利用者がソースコードを入手できるようにすることを求めています。各ライブラリのソースコードの公開先は、`THIRD_PARTY_LICENSES.md` の一覧に記載しています。TriMark はこれらのライブラリを改変せずに使用しています。
+- DOMPurify は「MPL-2.0 または Apache-2.0」、elkjs は「EPL-2.0 または GPL-3.0-or-later」の選択式ライセンスです。TriMark はそれぞれ Apache-2.0、EPL-2.0 を選択して利用しています。
+- ライブラリを追加・更新したときは、`npm run licenses` で `THIRD_PARTY_LICENSES.md` を作り直してください。
