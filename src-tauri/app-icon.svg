@@ -1,6 +1,14 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect x="16" y="16" width="480" height="480" rx="96" fill="#0031D8"/>
-  <path d="M96 368V144h56l56 72 56-72h56v224h-56V232l-56 72-56-72v136z" fill="#fff"/>
-  <path d="M344 288h80l-40 64z" fill="#fff"/>
-  <rect x="368" y="160" width="32" height="136" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- TriMark アイコン: 青い角丸の背景に三つ折りの紙 -->
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="#0017C1"/>
+  <g stroke="#0017C1" stroke-width="8" stroke-linejoin="round">
+    <path d="M96 156 L203 108 L203 388 L96 436 Z" fill="#FFFFFF"/>
+    <path d="M203 108 L309 156 L309 436 L203 388 Z" fill="#C5D7FB"/>
+    <path d="M309 156 L416 108 L416 388 L309 436 Z" fill="#FFFFFF"/>
+  </g>
+  <g stroke="#7096F8" stroke-width="14" stroke-linecap="round">
+    <path d="M124 196 L176 173 M124 246 L176 223 M124 296 L160 280"/>
+    <path d="M231 165 L281 188 M231 215 L281 238 M231 265 L265 281"/>
+    <path d="M337 196 L389 173 M337 246 L389 223 M337 296 L373 280"/>
+  </g>
 </svg>
