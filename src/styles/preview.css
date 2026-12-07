@@ -1,0 +1,139 @@
+/*
+ * 標準のプレビュー用 CSS。
+ * プレビュー表示・standalone HTML 出力・PDF 出力で共通に使う。
+ * 設定で別の CSS ファイルを指定すると、このファイルの代わりにそれが使われる。
+ */
+.markdown-body {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px 32px 48px;
+  font-family: "Yu Gothic", "YuGothic", "Meiryo", sans-serif;
+  font-size: 16px;
+  line-height: 1.8;
+  color: #1a1a1c;
+  word-wrap: break-word;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  margin: 1.6em 0 0.6em;
+  line-height: 1.4;
+  font-weight: bold;
+}
+
+.markdown-body h1 {
+  font-size: 2em;
+  padding-bottom: 0.3em;
+  border-bottom: 2px solid #0017c1;
+}
+
+.markdown-body h2 {
+  font-size: 1.5em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid #d8d8db;
+}
+
+.markdown-body h3 {
+  font-size: 1.25em;
+}
+
+.markdown-body h4 {
+  font-size: 1.1em;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
+.markdown-body p,
+.markdown-body ul,
+.markdown-body ol,
+.markdown-body blockquote,
+.markdown-body table,
+.markdown-body pre {
+  margin: 0 0 1em;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 2em;
+}
+
+.markdown-body a {
+  color: #0017c1;
+  text-decoration: underline;
+}
+
+.markdown-body blockquote {
+  padding: 0.2em 1em;
+  border-left: 4px solid #949497;
+  color: #626264;
+  background: #f8f8fb;
+}
+
+.markdown-body code {
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  background: #f2f2f2;
+  font-family: "BIZ UDGothic", Consolas, "MS Gothic", monospace;
+  font-size: 0.9em;
+}
+
+.markdown-body pre {
+  padding: 12px 16px;
+  border-radius: 6px;
+  background: #f2f2f2;
+  overflow: auto;
+  line-height: 1.5;
+}
+
+.markdown-body pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.markdown-body table {
+  border-collapse: collapse;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 6px 12px;
+  border: 1px solid #949497;
+}
+
+.markdown-body th {
+  background: #e8f1fe;
+}
+
+.markdown-body img {
+  max-width: 100%;
+}
+
+.markdown-body hr {
+  height: 0;
+  margin: 2em 0;
+  border: none;
+  border-top: 1px solid #949497;
+}
+
+@media print {
+  .markdown-body {
+    max-width: none;
+    padding: 0;
+  }
+
+  .markdown-body pre {
+    white-space: pre-wrap;
+  }
+
+  .markdown-body h1,
+  .markdown-body h2,
+  .markdown-body h3 {
+    break-after: avoid;
+  }
+}

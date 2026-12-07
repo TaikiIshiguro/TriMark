@@ -1,0 +1,28 @@
+[package]
+name = "trimark"
+version = "1.0.0"
+description = "TriMark - Markdown エディター"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 画像をプレビュー/PDF に埋め込むための Base64 変換
+base64 = "0.22"
+# WebView2 の PrintToPdf API を呼ぶため（Tauri が内部で使っているものと同じ版）
+webview2-com = "0.39"
+# WebView2 が無い場合のメッセージボックス表示用
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+# EXE を小さく・速くするための設定
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

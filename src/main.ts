@@ -1,0 +1,274 @@
+// TriMark の画面全体を組み立てる起点。
+//
+// 各部品の役割:
+//   editor.ts      エディター（中央）
+//   preview.ts     プレビュー（右）
+//   outline.ts     アウトライン（左）
+//   toolbar.ts     編集ツールバー
+//   menu.ts        メニューバー
+//   file.ts        新規作成・開く・保存・未保存の管理
+//   render.ts      Markdown → HTML（プレビュー・出力で共通）
+//   exporter.ts    HTML / PDF 出力
+//   settings.ts / settingsDialog.ts  設定
+
+import "./styles/app.css";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { createEditor, applyEditorSettings, getText, goToLine, visibleTopLine } from "./editor";
+import { initPreview, setPreviewHtml, setPreviewCss, scrollPreviewToLine } from "./preview";
+import { initOutline, updateOutline } from "./outline";
+import { initToolbar, toolbarKeymap } from "./toolbar";
+import { createAppMenu, type PaneName, type AppMenu } from "./menu";
+import {
+  current,
+  initFile,
+  updateDirty,
+  displayName,
+  dirname,
+  newDocument,
+  openDocument,
+  save,
+  saveAs,
+  confirmDiscard,
+} from "./file";
+import { renderDocument, loadPreviewCss, clearImageCache } from "./render";
+import { exportHtml, exportPdf } from "./exporter";
+import { loadSettings, saveSettings, type Settings } from "./settings";
+import { openSettingsDialog } from "./settingsDialog";
+import { showError } from "./dialogs";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+let settings: Settings;
+let menu: AppMenu;
+
+// ---------- ステータスバー・タイトル ----------
+
+function setStatus(text: string): void {
+  $("status-message").textContent = text;
+}
+
+function updateTitle(): void {
+  const name = displayName();
+  getCurrentWindow().setTitle(`${current.dirty ? "● " : ""}${name} - TriMark`);
+  $("status-dirty").hidden = !current.dirty;
+  $("status-path").textContent = current.path ?? "新しい文書（まだ保存されていません）";
+}
+
+// ---------- プレビュー・アウトラインの更新 ----------
+
+let renderTimer: number | undefined;
+let renderSeq = 0;
+
+/** 入力が落ち着いてからプレビューを更新する（大きな文書でも入力が重くならないように） */
+function scheduleRender(delay = 150): void {
+  clearTimeout(renderTimer);
+  renderTimer = window.setTimeout(renderNow, delay);
+}
+
+async function renderNow(): Promise<void> {
+  const seq = ++renderSeq;
+  try {
+    const { html, headings } = await renderDocument(getText(editor), {
+      hardBreaks: settings.hardBreaks,
+      sourceLines: true,
+      images: "embed",
+      baseDir: current.path ? dirname(current.path) : null,
+    });
+    if (seq !== renderSeq) return; // より新しい更新が始まっていれば捨てる
+    await setPreviewHtml(html);
+    updateOutline(headings);
+    if (settings.scrollSync) syncScroll();
+  } catch (e) {
+    console.error(e);
+    setStatus(`プレビューを更新できませんでした: ${e}`);
+  }
+}
+
+function syncScroll(): void {
+  scrollPreviewToLine(visibleTopLine(editor));
+}
+
+let scrollFrame = 0;
+function onEditorScroll(): void {
+  if (!settings.scrollSync || scrollFrame) return;
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0;
+    syncScroll();
+  });
+}
+
+// ---------- 画面の表示切り替え ----------
+
+const panes: Record<PaneName, boolean> = { outline: true, editor: true, preview: true };
+let fullPreview = false;
+
+function applyLayout(): void {
+  $("outline-pane").hidden = fullPreview || !panes.outline;
+  $("editor-pane").hidden = fullPreview || !panes.editor;
+  $("preview-pane").hidden = !fullPreview && !panes.preview;
+  $("btn-full-preview").hidden = fullPreview;
+  $("btn-restore-view").hidden = !fullPreview;
+}
+
+async function togglePane(pane: PaneName): Promise<void> {
+  fullPreview = false;
+  const visibleCount = Object.values(panes).filter(Boolean).length;
+  if (panes[pane] && visibleCount === 1) {
+    // すべて非表示にはしない
+    await menu.setPaneChecked(pane, true);
+    setStatus("少なくとも 1 つの画面は表示しておく必要があります。");
+  } else {
+    panes[pane] = !panes[pane];
+    await menu.setPaneChecked(pane, panes[pane]);
+  }
+  applyLayout();
+}
+
+function setFullPreview(on: boolean): void {
+  fullPreview = on;
+  applyLayout();
+}
+
+// ---------- 設定 ----------
+
+async function applySettings(next: Settings, previous?: Settings): Promise<void> {
+  settings = next;
+  applyEditorSettings(editor, next);
+  if (!previous || previous.previewCssPath !== next.previewCssPath) {
+    const { css, error } = await loadPreviewCss(next.previewCssPath);
+    await setPreviewCss(css);
+    if (error) setStatus(error);
+  }
+  scheduleRender(0);
+}
+
+async function openSettings(): Promise<void> {
+  const next = await openSettingsDialog(settings);
+  if (!next) return;
+  await applySettings(next, settings);
+  try {
+    await saveSettings(next);
+  } catch (e) {
+    await showError(`設定を保存できませんでした。\n${e}`);
+  }
+}
+
+// ---------- キーボード操作 ----------
+
+/** 二重実行を防ぎつつ、ファイル操作などの非同期処理を実行する */
+let busy = false;
+async function run(action: () => Promise<unknown>): Promise<void> {
+  if (busy) return;
+  busy = true;
+  try {
+    await action();
+  } catch (e) {
+    await showError(e);
+  } finally {
+    busy = false;
+  }
+}
+
+function handleKeyDown(e: KeyboardEvent): void {
+  const ctrl = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+  const stop = () => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  if (ctrl && !e.altKey) {
+    if (key === "n") return stop(), void run(newDocument);
+    if (key === "o") return stop(), void run(() => openDocument());
+    if (key === "s") return stop(), void run(e.shiftKey ? saveAs : save);
+    // 再読み込み（未保存の内容が消える）や印刷画面は出さない
+    if (key === "r" || key === "p") return stop();
+    // エディター外での Ctrl+F はブラウザーの検索バーになるので止める（エディター内は独自の検索）
+    if (key === "f" && !(e.target as Element | null)?.closest?.(".cm-editor")) return stop();
+  }
+  if (e.key === "F5" || e.key === "BrowserBack" || e.key === "BrowserForward") return stop();
+  if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return stop();
+}
+
+// ---------- 起動処理 ----------
+
+settings = await loadSettings();
+
+const editor = createEditor(
+  $("editor"),
+  settings,
+  {
+    onChange: () => {
+      updateDirty();
+      scheduleRender();
+    },
+    onScroll: onEditorScroll,
+  },
+  toolbarKeymap,
+);
+
+initPreview($<HTMLIFrameElement>("preview"), {
+  onKeyDown: handleKeyDown,
+  onLinkClick: (href) => setStatus(`リンク先: ${href}（プレビューではリンクを開きません）`),
+});
+initOutline($("outline"), (line) => goToLine(editor, line));
+initToolbar($("toolbar"), () => editor, () => (current.path ? dirname(current.path) : null));
+initFile(editor, updateTitle, () => {
+  clearImageCache();
+  scheduleRender(0);
+});
+
+menu = await createAppMenu({
+  newDocument: () => run(newDocument),
+  openDocument: () => run(() => openDocument()),
+  save: () => run(save),
+  saveAs: () => run(saveAs),
+  togglePane: (pane) => void togglePane(pane),
+  exportHtmlFull: () => run(() => exportHtml(true, getText(editor), settings)),
+  exportHtmlFragment: () => run(() => exportHtml(false, getText(editor), settings)),
+  exportPdf: () => run(() => exportPdf(getText(editor), settings, setStatus)),
+  openSettings: () => run(openSettings),
+});
+
+$("btn-full-preview").addEventListener("click", () => setFullPreview(true));
+$("btn-restore-view").addEventListener("click", () => setFullPreview(false));
+
+window.addEventListener("keydown", handleKeyDown, true);
+// 右クリックメニューは、文字を入力できる場所（コピー・貼り付け用）以外では出さない
+window.addEventListener("contextmenu", (e) => {
+  if (!(e.target as Element).closest(".cm-editor, input, textarea")) e.preventDefault();
+});
+// マウスの「戻る」「進む」ボタンで画面が移動しないようにする
+window.addEventListener("mouseup", (e) => {
+  if (e.button === 3 || e.button === 4) e.preventDefault();
+});
+
+// ウィンドウを閉じるとき、未保存の変更があれば確認する
+let closing = false;
+const appWindow = getCurrentWindow();
+appWindow.onCloseRequested(async (event) => {
+  if (!current.dirty) return;
+  event.preventDefault();
+  if (busy) return;
+  if (await confirmDiscard()) {
+    closing = true;
+    await appWindow.destroy();
+  }
+});
+// 万一ページの再読み込みが起きても、未保存の内容を黙って失わないようにする
+window.addEventListener("beforeunload", (e) => {
+  if (current.dirty && !closing) e.preventDefault();
+});
+
+// Markdown ファイルをウィンドウにドラッグ＆ドロップしたら開く
+getCurrentWebview().onDragDropEvent((event) => {
+  if (event.payload.type !== "drop") return;
+  const file = event.payload.paths.find((p) => /\.(md|markdown)$/i.test(p));
+  if (file) void run(() => openDocument(file));
+});
+
+await applySettings(settings);
+updateTitle();
+applyLayout();
+editor.focus();
