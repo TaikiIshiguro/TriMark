@@ -6,8 +6,29 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { el, showDialog, showError } from "./dialogs";
 import { toJson, type Settings } from "./settings";
 
-/** フォント欄の候補（Windows 11 に標準で入っているもの） */
-const FONT_CANDIDATES = ["BIZ UDGothic", "BIZ UDPGothic", "MS Gothic", "Yu Gothic", "Meiryo", "Consolas"];
+/**
+ * フォント欄の選択肢を作る。この PC に入っている等幅フォントを並べる。
+ * 今の設定のフォントが一覧に無い場合も、勝手に変わらないよう選択肢に残す。
+ */
+async function fontSelect(current: string): Promise<HTMLSelectElement> {
+  let fonts: string[] = [];
+  try {
+    fonts = await invoke<string[]>("list_monospace_fonts");
+  } catch (e) {
+    console.error(e);
+  }
+  const select = el("select", { id: "set-font", className: "tool-select" });
+  if (!fonts.includes(current)) {
+    select.append(el("option", { value: current, textContent: `${current}（現在の設定）` }));
+  }
+  for (const font of fonts) {
+    const option = el("option", { value: font, textContent: font });
+    option.style.fontFamily = `"${font}"`; // 選択肢をそのフォントで表示する
+    select.append(option);
+  }
+  select.value = current;
+  return select;
+}
 
 function checkbox(label: string, checked: boolean): [HTMLLabelElement, HTMLInputElement] {
   const input = el("input", { type: "checkbox", checked });
@@ -20,9 +41,7 @@ function checkbox(label: string, checked: boolean): [HTMLLabelElement, HTMLInput
  */
 export async function openSettingsDialog(saved: Settings): Promise<Settings | null> {
   // --- エディター ---
-  const fontInput = el("input", { type: "text", id: "set-font", value: saved.editorFontFamily });
-  fontInput.setAttribute("list", "font-candidates");
-  const fontList = el("datalist", { id: "font-candidates" }, ...FONT_CANDIDATES.map((f) => el("option", { value: f })));
+  const fontInput = await fontSelect(saved.editorFontFamily);
   const sizeInput = el("input", {
     type: "number",
     id: "set-size",
@@ -39,7 +58,7 @@ export async function openSettingsDialog(saved: Settings): Promise<Settings | nu
     "fieldset",
     {},
     el("legend", { textContent: "エディター" }),
-    el("div", { className: "field" }, el("label", { htmlFor: "set-font", textContent: "フォント" }), fontInput, fontList),
+    el("div", { className: "field" }, el("label", { htmlFor: "set-font", textContent: "フォント（等幅フォント）" }), fontInput),
     el("div", { className: "field" }, el("label", { htmlFor: "set-size", textContent: "文字サイズ（px）" }), sizeInput),
     wrapLabel,
     numLabel,
@@ -156,7 +175,7 @@ export async function openSettingsDialog(saved: Settings): Promise<Settings | nu
 
   return {
     hardBreaks: hardBreaks.checked,
-    editorFontFamily: fontInput.value.trim() || saved.editorFontFamily,
+    editorFontFamily: fontInput.value || saved.editorFontFamily,
     editorFontSize: Math.min(48, Math.max(8, Math.round(Number(sizeInput.value) || saved.editorFontSize))),
     lineWrapping: wrap.checked,
     lineNumbers: lineNumbers.checked,

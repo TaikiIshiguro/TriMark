@@ -16,8 +16,8 @@ serde_json = "1"
 base64 = "0.22"
 # WebView2 の PrintToPdf API を呼ぶため（Tauri が内部で使っているものと同じ版）
 webview2-com = "0.39"
-# WebView2 が無い場合のメッセージボックス表示用
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# WebView2 が無い場合のメッセージボックス表示と、フォント一覧の取得用
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 # EXE を小さく・速くするための設定

@@ -87,6 +87,7 @@ TriMark/
 │  ├ preview.ts         プレビュー（安全のため sandbox 付き iframe に表示）
 │  ├ outline.ts         アウトライン（見出しの一覧）
 │  ├ toolbar.ts         編集ツールバー
+│  ├ splitter.ts        画面の境目をドラッグして幅を変える
 │  ├ menu.ts            メニューバー
 │  ├ file.ts            新規作成・開く・保存・未保存の管理
 │  ├ markdown.ts        Markdown → HTML 変換と無害化
@@ -102,6 +103,7 @@ TriMark/
    ├ src/file.rs        ファイルの読み書き（UTF-8・安全な保存）
    ├ src/settings.rs    設定ファイルの読み書き
    ├ src/pdf.rs         PDF 出力（WebView2 の PrintToPdf）
+   ├ src/fonts.rs       等幅フォントの一覧（設定画面のフォント選択用）
    ├ capabilities/      画面に許可する機能の一覧
    └ tauri.conf.json    アプリの設定（ウィンドウ・セキュリティポリシー）
 ```

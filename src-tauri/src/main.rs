@@ -1,12 +1,13 @@
 // TriMark のエントリーポイント（Rust 側）。
 //
-// Rust 側の役割は「ファイル操作・設定保存・PDF 出力・WebView2 の確認」に限定している。
+// Rust 側の役割は「ファイル操作・設定保存・PDF 出力・フォント一覧・WebView2 の確認」に限定している。
 // 画面の処理はすべて src/（TypeScript）側にある。
 
 // リリースビルドではコンソールウィンドウを表示しない
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod file;
+mod fonts;
 mod pdf;
 mod settings;
 
@@ -55,6 +56,8 @@ fn main() {
             file::read_text_file,
             file::path_exists,
             file::read_image_data_url,
+            file::get_startup_file,
+            fonts::list_monospace_fonts,
             settings::load_settings,
             settings::save_settings,
             settings::get_settings_dir,

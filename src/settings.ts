@@ -24,7 +24,8 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   hardBreaks: true,
-  editorFontFamily: "BIZ UDGothic",
+  // 設定画面のフォント一覧（Windows が返す日本語名）と同じ表記にしておく
+  editorFontFamily: "BIZ UDゴシック",
   editorFontSize: 14,
   lineWrapping: true,
   lineNumbers: true,

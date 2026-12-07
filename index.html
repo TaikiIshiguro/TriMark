@@ -15,10 +15,13 @@
         <div class="pane-header">アウトライン</div>
         <nav id="outline" aria-label="文書アウトライン"></nav>
       </aside>
+      <!-- 境目をドラッグして幅を変えられる（src/splitter.ts） -->
+      <div id="split-outline" class="splitter" role="separator" aria-orientation="vertical" title="ドラッグして幅を変更"></div>
       <section id="editor-pane" class="pane">
         <div class="pane-header">エディター</div>
         <div id="editor"></div>
       </section>
+      <div id="split-preview" class="splitter" role="separator" aria-orientation="vertical" title="ドラッグして幅を変更"></div>
       <section id="preview-pane" class="pane">
         <div class="pane-header">
           <span>プレビュー</span>

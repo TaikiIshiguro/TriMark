@@ -130,6 +130,34 @@ button {
   flex: 1 1 0;
 }
 
+/* 境目（スプリッター）。見た目は 1px の線のまま、つかめる幅を左右に広げている */
+.splitter {
+  flex: 0 0 7px;
+  margin: 0 -3px;
+  position: relative;
+  z-index: 1;
+  cursor: col-resize;
+}
+
+.splitter:hover,
+body.resizing .splitter:active {
+  background: rgba(0, 23, 193, 0.25);
+}
+
+.splitter[hidden] {
+  display: none;
+}
+
+/* ドラッグ中は、プレビューの iframe がマウス操作を奪わないようにする */
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.resizing iframe {
+  pointer-events: none;
+}
+
 .pane-header {
   display: flex;
   align-items: center;
@@ -330,6 +358,11 @@ dialog::backdrop {
 .field-row {
   display: flex;
   gap: 6px;
+}
+
+.field select {
+  height: 32px;
+  font-size: 14px;
 }
 
 .field input[type="text"],

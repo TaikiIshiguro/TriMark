@@ -5,6 +5,7 @@
 //   preview.ts     プレビュー（右）
 //   outline.ts     アウトライン（左）
 //   toolbar.ts     編集ツールバー
+//   splitter.ts    画面の境目のドラッグによる幅の変更
 //   menu.ts        メニューバー
 //   file.ts        新規作成・開く・保存・未保存の管理
 //   render.ts      Markdown → HTML（プレビュー・出力で共通）
@@ -12,12 +13,14 @@
 //   settings.ts / settingsDialog.ts  設定
 
 import "./styles/app.css";
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { createEditor, applyEditorSettings, getText, goToLine, visibleTopLine } from "./editor";
 import { initPreview, setPreviewHtml, setPreviewCss, scrollPreviewToLine } from "./preview";
 import { initOutline, updateOutline } from "./outline";
 import { initToolbar, toolbarKeymap } from "./toolbar";
+import { initSplitters } from "./splitter";
 import { createAppMenu, type PaneName, type AppMenu } from "./menu";
 import {
   current,
@@ -109,6 +112,12 @@ function applyLayout(): void {
   $("preview-pane").hidden = !fullPreview && !panes.preview;
   // エディターが見えないときにツールバーで本文が変わらないよう、ツールバーも隠す
   $("toolbar").hidden = fullPreview || !panes.editor;
+  // 境目は、両側に画面があるときだけ表示する
+  const outlineShown = !$("outline-pane").hidden;
+  const editorShown = !$("editor-pane").hidden;
+  const previewShown = !$("preview-pane").hidden;
+  $("split-outline").hidden = !(outlineShown && (editorShown || previewShown));
+  $("split-preview").hidden = !(editorShown && previewShown);
   $("btn-full-preview").hidden = fullPreview;
   $("btn-restore-view").hidden = !fullPreview;
 }
@@ -233,6 +242,8 @@ menu = await createAppMenu({
   openSettings: () => run(openSettings),
 });
 
+initSplitters($("outline-pane"), $("editor-pane"), $("preview-pane"), $("split-outline"), $("split-preview"));
+
 $("btn-full-preview").addEventListener("click", () => setFullPreview(true));
 $("btn-restore-view").addEventListener("click", () => setFullPreview(false));
 
@@ -274,3 +285,7 @@ await applySettings(settings);
 updateTitle();
 applyLayout();
 editor.focus();
+
+// 「プログラムから開く」などでファイルを指定して起動された場合は、そのファイルを開く
+const startupFile = await invoke<string | null>("get_startup_file");
+if (startupFile) await run(() => openDocument(startupFile));

@@ -129,6 +129,19 @@ pub async fn path_exists(webview: tauri::Webview, path: String) -> Result<bool, 
     Ok(Path::new(&path).exists())
 }
 
+/// 起動時に開くファイル。
+/// エクスプローラーの「プログラムから開く」やダブルクリックで起動されると、
+/// 開くファイルのパスがコマンドライン引数として渡される。
+#[tauri::command]
+pub async fn get_startup_file(webview: tauri::Webview) -> Result<Option<String>, String> {
+    ensure_main(&webview)?;
+    let Some(arg) = std::env::args_os().nth(1) else {
+        return Ok(None);
+    };
+    let path = std::path::absolute(PathBuf::from(arg)).map_err(|e| e.to_string())?;
+    Ok(path.is_file().then(|| path.to_string_lossy().into_owned()))
+}
+
 /// 拡張子から画像の MIME タイプを決める。対象外の拡張子は None。
 fn image_mime(path: &Path) -> Option<&'static str> {
     let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();

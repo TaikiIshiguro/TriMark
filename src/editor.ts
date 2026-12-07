@@ -6,7 +6,6 @@ import {
   EditorView,
   keymap,
   lineNumbers,
-  highlightActiveLine,
   highlightActiveLineGutter,
   highlightSpecialChars,
   drawSelection,
@@ -24,18 +23,20 @@ const wrapC = new Compartment();
 const highlightC = new Compartment();
 const fontC = new Compartment();
 
-/** Markdown 用の色分け（記号は灰色、見出しは青で太字 など） */
+/**
+ * Markdown 用の色分け。
+ * 本文は黒のまま、Markdown の記号（# - 1. > ** ` | --- など）だけを青にする。見出しは行全体を青にする。
+ */
 const markdownHighlight = HighlightStyle.define([
   { tag: tags.heading, color: "#0017c1", fontWeight: "bold" },
   { tag: tags.strong, fontWeight: "bold" },
   { tag: tags.emphasis, fontStyle: "italic" },
   { tag: tags.strikethrough, textDecoration: "line-through" },
-  { tag: tags.link, color: "#0017c1", textDecoration: "underline" },
+  { tag: tags.link, textDecoration: "underline" },
   { tag: tags.url, color: "#626264" },
   { tag: tags.monospace, color: "#a3300c" },
-  { tag: tags.quote, color: "#4d4d4d" },
-  { tag: [tags.processingInstruction, tags.meta, tags.contentSeparator], color: "#949497" },
-  { tag: tags.list, color: "#0017c1" },
+  { tag: [tags.processingInstruction, tags.contentSeparator], color: "#0017c1" },
+  { tag: tags.meta, color: "#949497" },
 ]);
 
 /** 検索パネルなどの表示文言を日本語にする */
@@ -81,11 +82,11 @@ const baseTheme = EditorView.theme({
   ".cm-scroller": { lineHeight: "1.6" },
   ".cm-content": { padding: "8px 0" },
   ".cm-gutters": { backgroundColor: "#f8f8fb", color: "#949497", borderRight: "1px solid #d8d8db" },
-  ".cm-activeLine": { backgroundColor: "#f3f7fe" },
   ".cm-activeLineGutter": { backgroundColor: "#e8f1fe", color: "#1a1a1c" },
   ".cm-line": { padding: "0 12px" },
 });
 
+/** 行番号と、カーソルのある行の行番号の強調（本文側の行は強調しない。選択範囲と見分けやすくするため） */
 function lineNumberExtension(on: boolean): Extension {
   return on ? [lineNumbers(), highlightActiveLineGutter()] : [];
 }
@@ -107,7 +108,6 @@ function buildExtensions(settings: Settings, callbacks: EditorCallbacks, extraKe
     history(),
     drawSelection(),
     dropCursor(),
-    highlightActiveLine(),
     keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
     markdown({ base: markdownLanguage }), // GitHub 風の記法（表・取り消し線）にも対応
     highlightC.of(settings.syntaxHighlight ? syntaxHighlighting(markdownHighlight) : []),
