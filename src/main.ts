@@ -107,6 +107,8 @@ function applyLayout(): void {
   $("outline-pane").hidden = fullPreview || !panes.outline;
   $("editor-pane").hidden = fullPreview || !panes.editor;
   $("preview-pane").hidden = !fullPreview && !panes.preview;
+  // エディターが見えないときにツールバーで本文が変わらないよう、ツールバーも隠す
+  $("toolbar").hidden = fullPreview || !panes.editor;
   $("btn-full-preview").hidden = fullPreview;
   $("btn-restore-view").hidden = !fullPreview;
 }
