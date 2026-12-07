@@ -64,6 +64,17 @@ function selectedLines(view: EditorView): number[] {
   return [...lines].sort((a, b) => a - b);
 }
 
+/**
+ * 行頭の記号を書き換える。
+ * カーソルが行頭にあっても、挿入した記号（「# 」「- 」など）の後ろへ移動させる。
+ */
+function dispatchLinePrefix(view: EditorView, changes: { from: number; to: number; insert: string }[]): void {
+  const changeSet = view.state.changes(changes);
+  // assoc = 1: 挿入位置と同じ場所にあるカーソルは、挿入した文字の後ろへ動かす
+  view.dispatch({ changes: changeSet, selection: view.state.selection.map(changeSet, 1) });
+  view.focus();
+}
+
 /** 箇条書き・番号付きリスト・引用など、行頭の記号を付け外しする */
 function toggleLinePrefix(view: EditorView, pattern: RegExp, prefix: (index: number) => string, strip?: RegExp): void {
   const { doc } = view.state;
@@ -78,8 +89,7 @@ function toggleLinePrefix(view: EditorView, pattern: RegExp, prefix: (index: num
     const existing = strip ? line.text.match(strip) : null;
     return { from: line.from, to: line.from + (existing ? existing[0].length : 0), insert: prefix(i) };
   });
-  view.dispatch({ changes });
-  view.focus();
+  dispatchLinePrefix(view, changes);
 }
 
 const LIST_MARK = /^\s*(?:[-*+]|\d+[.)])\s+/;
@@ -96,8 +106,7 @@ function setHeading(view: EditorView, level: number): void {
       insert: level ? "#".repeat(level) + " " : "",
     };
   });
-  view.dispatch({ changes });
-  view.focus();
+  dispatchLinePrefix(view, changes);
 }
 
 /**
