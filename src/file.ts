@@ -1,6 +1,7 @@
 // 文書ファイルの新規作成・開く・保存と、未保存の変更の管理。
 //
-// 未保存の変更がある状態で「新規作成」「開く」「終了」をするときは、必ず confirmDiscard() で確認する。
+// 未保存の変更がある状態で「新規作成」「終了」をするときは、必ず confirmDiscard() で確認する。
+// 「開く」は、文書を開いているウィンドウでは新しいウィンドウを使うので、今の文書は失われない。
 
 import { invoke } from "@tauri-apps/api/core";
 import { open, save as saveDialog, message } from "@tauri-apps/plugin-dialog";
@@ -105,13 +106,26 @@ export async function newDocument(): Promise<void> {
   load(null, { text: "", bom: false, crlf: false });
 }
 
-/** ファイルを開く。path を省略するとファイル選択ダイアログを表示する。 */
+/** 何も書かれていない新しい文書のままか（この場合は、開いたファイルを今のウィンドウに表示する） */
+function isBlankDocument(): boolean {
+  return current.path === null && !current.dirty && getText(view) === "";
+}
+
+/**
+ * ファイルを開く。path を省略するとファイル選択ダイアログを表示する。
+ * 今のウィンドウで文書を開いている（または書きかけの）ときは、新しいウィンドウで開く。
+ * 今の文書には手を付けないので、未保存の確認は不要。
+ */
 export async function openDocument(path?: string): Promise<void> {
-  if (!(await confirmDiscard())) return;
   const target =
     path ?? (await open({ title: "ファイルを開く", multiple: false, directory: false, filters: MARKDOWN_FILTER }));
   if (!target) return;
   try {
+    if (target === current.path) return; // 今のウィンドウで開いているファイル
+    if (!isBlankDocument()) {
+      await invoke("open_in_new_window", { path: target });
+      return;
+    }
     const file = await invoke<TextFile>("read_markdown", { path: target });
     load(target, file);
   } catch (e) {

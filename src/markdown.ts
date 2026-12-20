@@ -53,10 +53,90 @@ function collectHeadings(tokens: Token[]): Heading[] {
 /** 文書内の HTML から取り除く要素（外部読み込み・画面遷移・フォーム送信につながるもの） */
 const FORBID_TAGS = ["base", "link", "meta", "iframe", "frame", "frameset", "object", "embed", "form", "portal"];
 
-/** Markdown を変換し、無害化した HTML 文字列と見出し一覧を返す */
-export function renderMarkdown(md: MarkdownItInstance, source: string): { html: string; headings: Heading[] } {
-  const tokens = md.parse(source, {});
-  const raw = md.renderer.render(tokens, md.options, {});
+// ---------- YAML Front Matter ----------
+//
+// 文書の先頭が「---」の行で始まり、次の「---」（または「...」）の行までが YAML Front Matter。
+// 文書の情報（タイトル・作成者・日付など）を書く場所で、本文ではないので、プレビューでは表にして表示する。
+// YAML の解析ライブラリは使わず、「キー: 値」の行を項目として並べるだけにしている。
+// 値が複数行（リストなど）の場合は、その行をそのまま表示する。
+// 「キー: 値」の形になっていないものは Front Matter とみなさず、通常の Markdown として表示する。
+
+const FRONT_MATTER = /^---[ \t]*\n([\s\S]*?)\n?(?:---|\.\.\.)[ \t]*(?:\n|$)/;
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/** 前後の引用符を外す（'値' や "値" と書かれた 1 行の値） */
+function unquote(value: string): string {
+  const m = value.match(/^(["'])(.*)\1$/);
+  return m ? m[2] : value;
+}
+
+/** Front Matter の中身を「キーと値」の一覧にする。キーで始まらない行があれば null。 */
+function parseFrontMatter(body: string): { key: string; value: string }[] | null {
+  const entries: { key: string; lines: string[] }[] = [];
+  for (const line of body.split("\n")) {
+    if (line.trim() === "" || /^\s*#/.test(line)) {
+      entries.at(-1)?.lines.push(line);
+      continue;
+    }
+    const m = line.match(/^([^\s#:-][^:]*):(?:\s+(.*))?$/);
+    if (m) {
+      entries.push({ key: m[1].trim(), lines: m[2] ? [m[2]] : [] });
+    } else if (/^\s/.test(line) || line.startsWith("- ")) {
+      if (!entries.length) return null;
+      entries.at(-1)!.lines.push(line); // 前の項目の続き（リストや複数行の値）
+    } else {
+      return null;
+    }
+  }
+  return entries.map(({ key, lines }) => {
+    // 末尾の空行・コメントは表示しない
+    while (lines.length && (lines.at(-1)!.trim() === "" || /^\s*#/.test(lines.at(-1)!))) lines.pop();
+    const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)![0].length), Infinity);
+    const value = lines.length === 1 ? unquote(lines[0].trim()) : lines.map((l) => l.slice(indent)).join("\n");
+    return { key, value };
+  });
+}
+
+/** Front Matter を表示用の HTML（表）にする */
+function frontMatterHtml(entries: { key: string; value: string }[], sourceLines: boolean): string {
+  const attr = sourceLines ? ' data-line="0"' : "";
+  const rows = entries
+    .map(({ key, value }) => `<tr><th>${escapeHtml(key)}</th><td>${escapeHtml(value)}</td></tr>`)
+    .join("");
+  return `<div class="tm-front-matter"${attr}><table><tbody>${rows}</tbody></table></div>`;
+}
+
+/**
+ * 文書の先頭の Front Matter を取り出す。
+ * 「キー: 値」の形になっていない場合は Front Matter とみなさない（水平線で始まる文書をそのまま表示するため）。
+ * 本文は Front Matter の部分を同じ行数の空行に置き換えて返す（行番号を変えないため）。
+ */
+function splitFrontMatter(source: string): { front: { key: string; value: string }[] | null; body: string } {
+  const text = source.replace(/^\uFEFF/, "");
+  const m = text.match(FRONT_MATTER);
+  const entries = m ? parseFrontMatter(m[1]) : null;
+  if (!m || !entries?.length) return { front: null, body: source };
+  const lineCount = m[0].split("\n").length - (m[0].endsWith("\n") ? 1 : 0);
+  return { front: entries, body: "\n".repeat(lineCount) + text.slice(m[0].length) };
+}
+
+// ---------- 変換 ----------
+
+/**
+ * Markdown を変換し、無害化した HTML 文字列と見出し一覧を返す。
+ * @param sourceLines Front Matter の表示にも data-line 属性を付けるか（プレビューのみ）
+ */
+export function renderMarkdown(
+  md: MarkdownItInstance,
+  source: string,
+  sourceLines = false,
+): { html: string; headings: Heading[] } {
+  const { front, body } = splitFrontMatter(source);
+  const tokens = md.parse(body, {});
+  const raw = (front !== null ? frontMatterHtml(front, sourceLines) : "") + md.renderer.render(tokens, md.options, {});
   const html = DOMPurify.sanitize(raw, { FORBID_TAGS, FORBID_ATTR: ["srcset", "ping"] });
   return { html, headings: collectHeadings(tokens) };
 }

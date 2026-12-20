@@ -17,6 +17,8 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { tags } from "@lezer/highlight";
 import type { Settings } from "./settings";
+import { lineSelect } from "./lineSelect";
+import { listEditing } from "./lists";
 
 const lineNumbersC = new Compartment();
 const wrapC = new Compartment();
@@ -103,6 +105,8 @@ let extensions: Extension[] = [];
 function buildExtensions(settings: Settings, callbacks: EditorCallbacks, extraKeys: Extension): Extension[] {
   return [
     extraKeys,
+    listEditing, // 箇条書きの番号の繰り上げ・Enter / Shift+Enter・折り返しのぶら下げ
+    lineSelect, // 行番号（または本文の左端）のクリック・ドラッグで行全体を選択
     lineNumbersC.of(lineNumberExtension(settings.lineNumbers)),
     highlightSpecialChars(),
     history(),

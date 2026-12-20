@@ -5,6 +5,8 @@
 //   preview.ts     プレビュー（右）
 //   outline.ts     アウトライン（左）
 //   toolbar.ts     編集ツールバー
+//   lists.ts       箇条書きの編集補助（editor.ts から使う）
+//   lineSelect.ts  行番号クリックによる行の選択（editor.ts から使う）
 //   splitter.ts    画面の境目のドラッグによる幅の変更
 //   menu.ts        メニューバー
 //   file.ts        新規作成・開く・保存・未保存の管理
@@ -277,8 +279,13 @@ window.addEventListener("beforeunload", (e) => {
 // Markdown ファイルをウィンドウにドラッグ＆ドロップしたら開く
 getCurrentWebview().onDragDropEvent((event) => {
   if (event.payload.type !== "drop") return;
-  const file = event.payload.paths.find((p) => /\.(md|markdown)$/i.test(p));
-  if (file) void run(() => openDocument(file));
+  // 複数のファイルをドロップした場合は、2 つ目以降を新しいウィンドウで開く
+  const files = event.payload.paths.filter((p) => /\.(md|markdown)$/i.test(p));
+  if (files.length) {
+    void run(async () => {
+      for (const file of files) await openDocument(file);
+    });
+  }
 });
 
 await applySettings(settings);

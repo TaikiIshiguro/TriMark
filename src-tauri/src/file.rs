@@ -142,6 +142,25 @@ pub async fn get_startup_file(webview: tauri::Webview) -> Result<Option<String>,
     Ok(path.is_file().then(|| path.to_string_lossy().into_owned()))
 }
 
+/// ファイルを新しいウィンドウで開く。
+/// TriMark をもう 1 つ起動し、ファイルのパスを引数として渡す（「プログラムから開く」と同じ仕組み）。
+/// ウィンドウごとに別のプロセスになるため、各ウィンドウは今までどおり「メイン画面」として動き、
+/// コマンドの呼び出し制限（ensure_main）もそのまま働く。
+#[tauri::command]
+pub async fn open_in_new_window(webview: tauri::Webview, path: String) -> Result<(), String> {
+    ensure_main(&webview)?;
+    let path = PathBuf::from(path);
+    if !path.is_file() {
+        return Err("ファイルが見つかりません。".into());
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("新しいウィンドウを開けませんでした。\n{e}"))?;
+    std::process::Command::new(exe)
+        .arg(&path)
+        .spawn()
+        .map_err(|e| format!("新しいウィンドウを開けませんでした。\n{e}"))?;
+    Ok(())
+}
+
 /// 拡張子から画像の MIME タイプを決める。対象外の拡張子は None。
 fn image_mime(path: &Path) -> Option<&'static str> {
     let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();

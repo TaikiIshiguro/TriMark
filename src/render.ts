@@ -29,6 +29,12 @@ export const INTERNAL_CSS = `
 .tm-mermaid { margin: 0 0 1em; text-align: center; }
 .tm-mermaid svg { max-width: 100%; height: auto; }
 .tm-mermaid-error { padding: 8px 12px; border: 1px solid #ec0000; border-radius: 4px; color: #ec0000; background: #fdeeee; white-space: pre-wrap; text-align: left; font-size: 0.85em; }
+.tm-front-matter { margin: 0 0 1.5em; padding: 8px 12px; border: 1px solid #d8d8db; border-radius: 8px; background: #f8f8fb; font-size: 0.9em; }
+.tm-front-matter table { width: 100%; margin: 0; border: none; border-collapse: collapse; background: transparent; }
+.tm-front-matter th, .tm-front-matter td { padding: 4px 8px; border: none; border-bottom: 1px solid #e8e8eb; background: transparent; text-align: left; vertical-align: top; }
+.tm-front-matter tr:last-child th, .tm-front-matter tr:last-child td { border-bottom: none; }
+.tm-front-matter th { width: 1%; white-space: nowrap; color: #626264; font-weight: bold; }
+.tm-front-matter td { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tm-image-placeholder { display: inline-block; padding: 4px 10px; border: 1px dashed #949497; border-radius: 4px; color: #626264; background: #f8f8fb; font-size: 0.85em; }
 `;
 
@@ -104,7 +110,11 @@ export async function renderDocument(
   source: string,
   options: RenderOptions,
 ): Promise<{ html: string; headings: Heading[] }> {
-  const { html, headings } = renderMarkdown(getMarkdown(options.hardBreaks, options.sourceLines), source);
+  const { html, headings } = renderMarkdown(
+    getMarkdown(options.hardBreaks, options.sourceLines),
+    source,
+    options.sourceLines,
+  );
 
   // DOMParser で作った文書は画面に表示されず、画像なども読み込まれない
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");

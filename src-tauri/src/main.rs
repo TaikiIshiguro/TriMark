@@ -57,6 +57,7 @@ fn main() {
             file::path_exists,
             file::read_image_data_url,
             file::get_startup_file,
+            file::open_in_new_window,
             fonts::list_monospace_fonts,
             settings::load_settings,
             settings::save_settings,
