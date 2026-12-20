@@ -10,6 +10,9 @@ import {
   highlightSpecialChars,
   drawSelection,
   dropCursor,
+  Decoration,
+  ViewPlugin,
+  type DecorationSet,
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { searchKeymap } from "@codemirror/search";
@@ -19,6 +22,7 @@ import { tags } from "@lezer/highlight";
 import type { Settings } from "./settings";
 import { lineSelect } from "./lineSelect";
 import { listEditing } from "./lists";
+import { frontMatterLineCount } from "./markdown";
 
 const lineNumbersC = new Compartment();
 const wrapC = new Compartment();
@@ -88,6 +92,34 @@ const baseTheme = EditorView.theme({
   ".cm-line": { padding: "0 12px" },
 });
 
+/**
+ * 文書の先頭の YAML Front Matter（文書の情報）を、本文と区別できるよう薄い色で表示する。
+ * そのままだと「---」が見出しの下線とみなされ、見出しの色になってしまうため。
+ */
+const frontMatterLine = Decoration.line({ class: "tm-front-matter-line" });
+function buildFrontMatter(view: EditorView): DecorationSet {
+  const { doc } = view.state;
+  const count = frontMatterLineCount(doc.sliceString(0, Math.min(doc.length, 20000)));
+  return Decoration.set(Array.from({ length: count }, (_, i) => frontMatterLine.range(doc.line(i + 1).from)));
+}
+const frontMatterStyle = [
+  ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) {
+        this.decorations = buildFrontMatter(view);
+      }
+      update(update: { docChanged: boolean; view: EditorView }): void {
+        if (update.docChanged) this.decorations = buildFrontMatter(update.view);
+      }
+    },
+    { decorations: (v) => v.decorations },
+  ),
+  EditorView.theme({
+    ".tm-front-matter-line, .tm-front-matter-line *": { color: "#626264 !important", fontWeight: "normal !important" },
+  }),
+];
+
 /** 行番号と、カーソルのある行の行番号の強調（本文側の行は強調しない。選択範囲と見分けやすくするため） */
 function lineNumberExtension(on: boolean): Extension {
   return on ? [lineNumbers(), highlightActiveLineGutter()] : [];
@@ -114,6 +146,7 @@ function buildExtensions(settings: Settings, callbacks: EditorCallbacks, extraKe
     dropCursor(),
     keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
     markdown({ base: markdownLanguage }), // GitHub 風の記法（表・取り消し線）にも対応
+    frontMatterStyle, // 先頭の YAML Front Matter を薄い色にする
     highlightC.of(settings.syntaxHighlight ? syntaxHighlighting(markdownHighlight) : []),
     wrapC.of(settings.lineWrapping ? EditorView.lineWrapping : []),
     fontC.of(fontTheme(settings)),

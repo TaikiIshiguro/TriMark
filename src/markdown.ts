@@ -119,8 +119,18 @@ function splitFrontMatter(source: string): { front: { key: string; value: string
   const m = text.match(FRONT_MATTER);
   const entries = m ? parseFrontMatter(m[1]) : null;
   if (!m || !entries?.length) return { front: null, body: source };
-  const lineCount = m[0].split("\n").length - (m[0].endsWith("\n") ? 1 : 0);
+  const lineCount = frontMatterLineCount(text);
   return { front: entries, body: "\n".repeat(lineCount) + text.slice(m[0].length) };
+}
+
+/**
+ * 文書の先頭にある Front Matter の行数を返す（無ければ 0）。エディターで薄い色にするために使う。
+ * プレビューと同じ条件（「キー: 値」の形であること）で判断する。
+ */
+export function frontMatterLineCount(source: string): number {
+  const m = source.replace(/^\uFEFF/, "").match(FRONT_MATTER);
+  if (!m || !parseFrontMatter(m[1])?.length) return 0;
+  return m[0].split("\n").length - (m[0].endsWith("\n") ? 1 : 0);
 }
 
 // ---------- 変換 ----------
