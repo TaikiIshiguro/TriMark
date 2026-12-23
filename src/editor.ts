@@ -15,7 +15,7 @@ import {
   type DecorationSet,
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { searchKeymap } from "@codemirror/search";
+import { getSearchQuery, openSearchPanel, searchKeymap } from "@codemirror/search";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { tags } from "@lezer/highlight";
@@ -204,6 +204,18 @@ export function setText(view: EditorView, text: string): void {
 
 export function getText(view: EditorView): string {
   return view.state.doc.toString();
+}
+
+/**
+ * 検索・置換パネルを開く（開いていれば入力欄に移動する）。
+ * 置換の場合、検索する文字が決まっていれば（文字を選択しているときなど）置換後の文字の入力欄へ移動する。
+ */
+export function openFind(view: EditorView, replace: boolean): void {
+  openSearchPanel(view);
+  if (!replace || !getSearchQuery(view.state).search) return;
+  const field = view.dom.querySelector<HTMLInputElement>('.cm-search input[name="replace"]');
+  field?.focus();
+  field?.select();
 }
 
 /** 指定した行（0 始まり）を画面の一番上に表示し、カーソルを移動する */

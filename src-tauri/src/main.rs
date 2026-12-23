@@ -1,11 +1,12 @@
 // TriMark のエントリーポイント（Rust 側）。
 //
-// Rust 側の役割は「ファイル操作・設定保存・PDF 出力・フォント一覧・WebView2 の確認」に限定している。
+// Rust 側の役割は「ファイル操作・設定保存・PDF 出力・フォント一覧・編集メニューのクリップボード操作・WebView2 の確認」に限定している。
 // 画面の処理はすべて src/（TypeScript）側にある。
 
 // リリースビルドではコンソールウィンドウを表示しない
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod edit;
 mod file;
 mod fonts;
 mod pdf;
@@ -50,6 +51,7 @@ fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            edit::clipboard_action,
             file::read_markdown,
             file::write_markdown,
             file::write_text,

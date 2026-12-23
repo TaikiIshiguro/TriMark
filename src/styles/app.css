@@ -16,6 +16,8 @@
   --warning-bg: #fffadd;
   --error: #ec0000;
   --focus: #fbd437;
+  /* 編集ツールバーと各画面のタイトルのフォント（無ければ標準のゴシック体） */
+  --font-ui: "Noto Sans JP", sans-serif;
   font-family: "Yu Gothic UI", "Meiryo UI", sans-serif;
   font-size: 14px;
   color: var(--text);
@@ -60,6 +62,7 @@ button {
   padding: 4px 8px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-sub);
+  font-family: var(--font-ui);
 }
 
 #toolbar[hidden] {
@@ -166,6 +169,7 @@ body.resizing iframe {
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
   color: var(--text-sub);
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: bold;
   flex-shrink: 0;
@@ -198,6 +202,105 @@ body.resizing iframe {
 
 #editor .cm-editor {
   height: 100%;
+}
+
+/*
+ * 検索・置換パネル（CodeMirror の標準の部品）。
+ * デジタル庁デザインシステムのアウトラインボタン（XS）・テキスト入力に合わせる。
+ * 標準の見た目を上書きするため、#editor を付けて優先度を上げている。
+ */
+#editor .cm-panels {
+  border-color: var(--border);
+  background: var(--bg-sub);
+  color: var(--text);
+}
+
+#editor .cm-search {
+  padding: 8px 44px 8px 12px;
+}
+
+#editor .cm-search :is(input, button, label) {
+  margin: 4px 8px 4px 0;
+}
+
+#editor .cm-button {
+  min-width: 72px;
+  height: 28px;
+  padding: 2px 8px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: bold;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+#editor .cm-button:hover {
+  background: #c5d7fb;
+  color: var(--primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#editor .cm-button:active {
+  background: #9db7f9;
+  color: #000060;
+  text-decoration: underline;
+}
+
+#editor .cm-textfield {
+  width: 240px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #666666;
+  border-radius: 4px;
+  background: var(--bg);
+  font: inherit;
+  font-size: 14px;
+}
+
+#editor .cm-textfield:hover {
+  border-color: #000;
+}
+
+#editor .cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+#editor .cm-search input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+#editor .cm-search button[name="close"] {
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  margin: 4px 0;
+  border-radius: 4px;
+  color: var(--primary);
+  font-size: 20px;
+  line-height: 1;
+}
+
+#editor .cm-search button[name="close"]:hover {
+  background: var(--primary-light);
+  color: var(--primary-hover);
+}
+
+#editor .cm-panels :is(button, input):focus-visible {
+  outline: 4px solid #000;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #ffd43d;
 }
 
 #preview {

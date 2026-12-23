@@ -297,7 +297,7 @@ export function initToolbar(container: HTMLElement, getView: () => EditorView, d
     button("1. 番号付き", "番号付きリスト", (v) => toggleLinePrefix(v, /^\s*\d+[.)]\s+/, (i) => `${i + 1}. `, LIST_MARK)),
     button("引用", "引用", (v) => toggleLinePrefix(v, /^>\s?/, () => "> ")),
     separator(),
-    button("コードブロック", "コードブロック", insertCodeBlock),
+    button("コードブロック", "コードブロック", insertCodeBlock, "font-family:monospace"),
     button("表", "表の挿入", insertTable),
     button("水平線", "水平線", (v) => insertBlock(v, "---")),
   );

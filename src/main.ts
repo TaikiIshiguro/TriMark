@@ -18,12 +18,13 @@ import "./styles/app.css";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { createEditor, applyEditorSettings, getText, goToLine, visibleTopLine } from "./editor";
+import { undo, redo } from "@codemirror/commands";
+import { createEditor, applyEditorSettings, getText, goToLine, openFind, visibleTopLine } from "./editor";
 import { initPreview, setPreviewHtml, setPreviewCss, scrollPreviewToLine } from "./preview";
 import { initOutline, updateOutline } from "./outline";
 import { initToolbar, toolbarKeymap } from "./toolbar";
 import { initSplitters } from "./splitter";
-import { createAppMenu, type PaneName, type AppMenu } from "./menu";
+import { createAppMenu, type PaneName, type AppMenu, type ClipboardAction } from "./menu";
 import {
   current,
   initFile,
@@ -143,6 +144,46 @@ function setFullPreview(on: boolean): void {
   applyLayout();
 }
 
+// ---------- 編集メニュー ----------
+
+/** 設定や挿入などのダイアログを開いているか（開いている間は、後ろのエディターを操作しない） */
+const dialogOpen = () => document.querySelector("dialog[open]") !== null;
+
+/** 検索欄やダイアログなど、エディター本文以外の入力欄にカーソルがあるか */
+const inTextField = () => document.activeElement instanceof HTMLInputElement;
+
+/** エディターを操作できる状態か確認する。非表示のときは、見えない本文を変えないよう案内だけ出す。 */
+function editorAvailable(): boolean {
+  if (dialogOpen()) return false;
+  if (!$("editor-pane").hidden) return true;
+  setStatus("この操作を行うには、エディターを表示してください。");
+  return false;
+}
+
+function undoRedo(name: "undo" | "redo"): void {
+  // 入力欄では、エディターの本文ではなく入力欄の内容を戻す（キーボードの Ctrl+Z と同じ）
+  if (inTextField()) {
+    document.execCommand(name);
+  } else if (editorAvailable()) {
+    (name === "undo" ? undo : redo)(editor);
+    editor.focus();
+  }
+}
+
+async function clipboard(action: ClipboardAction): Promise<void> {
+  // プレビューで選択した文字のコピーは、そのままプレビューに対して行う
+  const copyFromPreview = action === "copy" && document.activeElement === $("preview");
+  if (!inTextField() && !copyFromPreview) {
+    if (!editorAvailable()) return;
+    editor.focus();
+  }
+  await invoke("clipboard_action", { action });
+}
+
+function find(replace: boolean): void {
+  if (editorAvailable()) openFind(editor, replace);
+}
+
 // ---------- 設定 ----------
 
 async function applySettings(next: Settings, previous?: Settings): Promise<void> {
@@ -183,6 +224,9 @@ async function run(action: () => Promise<unknown>): Promise<void> {
   }
 }
 
+/** Ctrl+Shift と一緒に押すキーと、表示を切り替える画面 */
+const PANE_KEYS: Record<string, PaneName | undefined> = { o: "outline", e: "editor", p: "preview" };
+
 function handleKeyDown(e: KeyboardEvent): void {
   const ctrl = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
@@ -192,13 +236,24 @@ function handleKeyDown(e: KeyboardEvent): void {
   };
 
   if (ctrl && !e.altKey) {
+    // 表示の切り替え（Ctrl+Shift+O は Ctrl+O より先に判定する）
+    const pane = e.shiftKey ? PANE_KEYS[key] : undefined;
+    if (pane) {
+      stop();
+      if (!e.repeat && !dialogOpen()) void togglePane(pane);
+      return;
+    }
     if (key === "n") return stop(), void run(newDocument);
     if (key === "o") return stop(), void run(() => openDocument());
     if (key === "s") return stop(), void run(e.shiftKey ? saveAs : save);
     // 再読み込み（未保存の内容が消える）や印刷画面は出さない
     if (key === "r" || key === "p") return stop();
-    // エディター外での Ctrl+F はブラウザーの検索バーになるので止める（エディター内は独自の検索）
-    if (key === "f" && !(e.target as Element | null)?.closest?.(".cm-editor")) return stop();
+    // 検索・置換。ブラウザーの検索バーは出さず、どこにカーソルがあってもエディターの検索を開く
+    if (key === "f" || key === "h") {
+      stop();
+      if (!e.shiftKey) find(key === "h");
+      return;
+    }
   }
   if (e.key === "F5" || e.key === "BrowserBack" || e.key === "BrowserForward") return stop();
   if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return stop();
@@ -237,6 +292,11 @@ menu = await createAppMenu({
   openDocument: () => run(() => openDocument()),
   save: () => run(save),
   saveAs: () => run(saveAs),
+  undo: () => undoRedo("undo"),
+  redo: () => undoRedo("redo"),
+  clipboard: (action) => run(() => clipboard(action)),
+  find: () => find(false),
+  replace: () => find(true),
   togglePane: (pane) => void togglePane(pane),
   exportHtmlFull: () => run(() => exportHtml(true, getText(editor), settings)),
   exportHtmlFragment: () => run(() => exportHtml(false, getText(editor), settings)),

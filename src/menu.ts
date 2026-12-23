@@ -5,11 +5,18 @@ import { Menu, Submenu, MenuItem, CheckMenuItem, PredefinedMenuItem } from "@tau
 
 export type PaneName = "outline" | "editor" | "preview";
 
+export type ClipboardAction = "cut" | "copy" | "paste";
+
 export interface MenuActions {
   newDocument: () => void;
   openDocument: () => void;
   save: () => void;
   saveAs: () => void;
+  undo: () => void;
+  redo: () => void;
+  clipboard: (action: ClipboardAction) => void;
+  find: () => void;
+  replace: () => void;
   togglePane: (pane: PaneName) => void;
   exportHtmlFull: () => void;
   exportHtmlFragment: () => void;
@@ -26,10 +33,13 @@ export async function createAppMenu(actions: MenuActions): Promise<AppMenu> {
   const item = (text: string, action: () => void) => MenuItem.new({ text, action });
   const separator = () => PredefinedMenuItem.new({ item: "Separator" });
 
+  const paneItem = (text: string, pane: PaneName) =>
+    CheckMenuItem.new({ text, checked: true, action: () => actions.togglePane(pane) });
+
   const paneItems = {
-    outline: await CheckMenuItem.new({ text: "アウトライン", checked: true, action: () => actions.togglePane("outline") }),
-    editor: await CheckMenuItem.new({ text: "エディター", checked: true, action: () => actions.togglePane("editor") }),
-    preview: await CheckMenuItem.new({ text: "プレビュー", checked: true, action: () => actions.togglePane("preview") }),
+    outline: await paneItem("アウトライン\tCtrl+Shift+O", "outline"),
+    editor: await paneItem("エディター\tCtrl+Shift+E", "editor"),
+    preview: await paneItem("プレビュー\tCtrl+Shift+P", "preview"),
   };
 
   const menu = await Menu.new({
@@ -45,11 +55,25 @@ export async function createAppMenu(actions: MenuActions): Promise<AppMenu> {
         ],
       }),
       await Submenu.new({
+        text: "編集(&E)",
+        items: [
+          await item("元に戻す\tCtrl+Z", actions.undo),
+          await item("やり直し\tCtrl+Y", actions.redo),
+          await separator(),
+          await item("切り取り\tCtrl+X", () => actions.clipboard("cut")),
+          await item("コピー\tCtrl+C", () => actions.clipboard("copy")),
+          await item("貼り付け\tCtrl+V", () => actions.clipboard("paste")),
+          await separator(),
+          await item("検索\tCtrl+F", actions.find),
+          await item("置換\tCtrl+H", actions.replace),
+        ],
+      }),
+      await Submenu.new({
         text: "表示(&V)",
         items: [paneItems.outline, paneItems.editor, paneItems.preview],
       }),
       await Submenu.new({
-        text: "出力(&E)",
+        text: "出力(&O)",
         items: [
           await item("HTML 出力（完全）", actions.exportHtmlFull),
           await item("HTML 出力（本文のみ）", actions.exportHtmlFragment),
