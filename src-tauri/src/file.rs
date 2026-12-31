@@ -129,17 +129,33 @@ pub async fn path_exists(webview: tauri::Webview, path: String) -> Result<bool, 
     Ok(Path::new(&path).exists())
 }
 
+/// 起動時に開くファイルと、開いたあとに移動する見出し（無ければ空）
+#[derive(Serialize)]
+pub struct StartupFile {
+    path: String,
+    anchor: String,
+}
+
 /// 起動時に開くファイル。
 /// エクスプローラーの「プログラムから開く」やダブルクリックで起動されると、
 /// 開くファイルのパスがコマンドライン引数として渡される。
+/// 文書内のリンクから開いた場合は、2 つ目の引数に「#見出し」が付く（open_in_new_window）。
 #[tauri::command]
-pub async fn get_startup_file(webview: tauri::Webview) -> Result<Option<String>, String> {
+pub async fn get_startup_file(webview: tauri::Webview) -> Result<Option<StartupFile>, String> {
     ensure_main(&webview)?;
-    let Some(arg) = std::env::args_os().nth(1) else {
+    let mut args = std::env::args_os().skip(1);
+    let Some(arg) = args.next() else {
         return Ok(None);
     };
+    let anchor = args
+        .next()
+        .and_then(|a| a.to_string_lossy().strip_prefix('#').map(str::to_owned))
+        .unwrap_or_default();
     let path = std::path::absolute(PathBuf::from(arg)).map_err(|e| e.to_string())?;
-    Ok(path.is_file().then(|| path.to_string_lossy().into_owned()))
+    Ok(path.is_file().then(|| StartupFile {
+        path: path.to_string_lossy().into_owned(),
+        anchor,
+    }))
 }
 
 /// ファイルを新しいウィンドウで開く。
@@ -147,15 +163,23 @@ pub async fn get_startup_file(webview: tauri::Webview) -> Result<Option<String>,
 /// ウィンドウごとに別のプロセスになるため、各ウィンドウは今までどおり「メイン画面」として動き、
 /// コマンドの呼び出し制限（ensure_main）もそのまま働く。
 #[tauri::command]
-pub async fn open_in_new_window(webview: tauri::Webview, path: String) -> Result<(), String> {
+pub async fn open_in_new_window(
+    webview: tauri::Webview,
+    path: String,
+    anchor: String,
+) -> Result<(), String> {
     ensure_main(&webview)?;
     let path = PathBuf::from(path);
     if !path.is_file() {
         return Err("ファイルが見つかりません。".into());
     }
     let exe = std::env::current_exe().map_err(|e| format!("新しいウィンドウを開けませんでした。\n{e}"))?;
-    std::process::Command::new(exe)
-        .arg(&path)
+    let mut command = std::process::Command::new(exe);
+    command.arg(&path);
+    if !anchor.is_empty() {
+        command.arg(format!("#{anchor}"));
+    }
+    command
         .spawn()
         .map_err(|e| format!("新しいウィンドウを開けませんでした。\n{e}"))?;
     Ok(())

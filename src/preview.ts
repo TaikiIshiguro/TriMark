@@ -3,7 +3,7 @@
 // 安全のため、プレビューは sandbox 属性付きの iframe に表示する:
 // - スクリプトは一切実行されない（sandbox に allow-scripts を付けていない）
 // - CSP で外部への通信（画像・CSS・フォントの読み込みなど）を禁止する
-// - リンクのクリックによる画面遷移はこちらで止める
+// - リンクのクリックによる画面遷移はこちらで止め、links.ts で開く
 // allow-same-origin により、親画面からはスクロール位置の操作や内容の差し替えができる。
 
 import { INTERNAL_CSS } from "./render";
@@ -16,7 +16,7 @@ let ready: Promise<void>;
 export interface PreviewHooks {
   /** プレビュー内でのキー入力（Ctrl+S などをアプリ全体のショートカットとして扱う） */
   onKeyDown: (e: KeyboardEvent) => void;
-  /** 外部リンクがクリックされたとき */
+  /** リンクがクリックされたとき */
   onLinkClick: (href: string) => void;
 }
 
@@ -34,13 +34,9 @@ export function initPreview(iframe: HTMLIFrameElement, hooks: PreviewHooks): voi
           const a = (e.target as Element).closest?.("a");
           if (!a) return;
           e.preventDefault();
-          const href = a.getAttribute("href") ?? "";
-          if (href.startsWith("#")) {
-            const id = decodeURIComponent(href.slice(1));
-            doc.getElementById(id)?.scrollIntoView();
-          } else {
-            hooks.onLinkClick(href);
-          }
+          // Mermaid の図の中のリンクは xlink:href に入っている
+          const href = a.getAttribute("href") ?? a.getAttribute("xlink:href");
+          if (href) hooks.onLinkClick(href);
         });
         resolve();
       },

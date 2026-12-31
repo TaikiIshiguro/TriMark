@@ -7,6 +7,7 @@
 //   toolbar.ts     編集ツールバー
 //   lists.ts       箇条書きの編集補助（editor.ts から使う）
 //   lineSelect.ts  行番号クリックによる行の選択（editor.ts から使う）
+//   links.ts       リンクを開く（プレビューのクリック・エディターの Ctrl+クリック）
 //   splitter.ts    画面の境目のドラッグによる幅の変更
 //   menu.ts        メニューバー
 //   file.ts        新規作成・開く・保存・未保存の管理
@@ -23,6 +24,8 @@ import { createEditor, applyEditorSettings, getText, goToLine, openFind, visible
 import { initPreview, setPreviewHtml, setPreviewCss, scrollPreviewToLine } from "./preview";
 import { initOutline, updateOutline } from "./outline";
 import { initToolbar, toolbarKeymap } from "./toolbar";
+import { openLink } from "./links";
+import { findAnchorLine } from "./markdown";
 import { initSplitters } from "./splitter";
 import { createAppMenu, type PaneName, type AppMenu, type ClipboardAction } from "./menu";
 import {
@@ -84,7 +87,8 @@ async function renderNow(): Promise<void> {
     if (seq !== renderSeq) return; // より新しい更新が始まっていれば捨てる
     await setPreviewHtml(html);
     updateOutline(headings);
-    if (settings.scrollSync) syncScroll();
+    // エディターが非表示のときは位置を調べられないので、プレビューの位置を変えない
+    if (settings.scrollSync && !$("editor-pane").hidden) syncScroll();
   } catch (e) {
     console.error(e);
     setStatus(`プレビューを更新できませんでした: ${e}`);
@@ -102,6 +106,28 @@ function onEditorScroll(): void {
     scrollFrame = 0;
     syncScroll();
   });
+}
+
+// ---------- 見出しへの移動 ----------
+
+/** エディターが非表示の間に移動した行。次にエディターを表示したときに、同じ場所を表示する。 */
+let pendingLine: number | null = null;
+
+/**
+ * 指定した行（0 始まり）へ移動する（アウトライン・リンクのクリック）。
+ * @param movePreview スクロール連動がオフでも、プレビューを移動するか
+ */
+function moveToLine(line: number, movePreview = false): void {
+  const editorHidden = $("editor-pane").hidden;
+  if (editorHidden) pendingLine = line;
+  else goToLine(editor, line);
+  if (editorHidden || movePreview || settings.scrollSync) scrollPreviewToLine(line);
+}
+
+function goToAnchor(anchor: string, movePreview = false): void {
+  const line = findAnchorLine(getText(editor), anchor);
+  if (line === null) setStatus(`リンク先の見出しが見つかりません: ${anchor}`);
+  else moveToLine(line, movePreview);
 }
 
 // ---------- 画面の表示切り替え ----------
@@ -123,6 +149,10 @@ function applyLayout(): void {
   $("split-preview").hidden = !(editorShown && previewShown);
   $("btn-full-preview").hidden = fullPreview;
   $("btn-restore-view").hidden = !fullPreview;
+  if (editorShown && pendingLine !== null) {
+    goToLine(editor, pendingLine);
+    pendingLine = null;
+  }
 }
 
 async function togglePane(pane: PaneName): Promise<void> {
@@ -272,18 +302,20 @@ const editor = createEditor(
       scheduleRender();
     },
     onScroll: onEditorScroll,
+    onLinkClick: (href) => void run(() => openLink(href, (anchor) => goToAnchor(anchor))),
   },
   toolbarKeymap,
 );
 
 initPreview($<HTMLIFrameElement>("preview"), {
   onKeyDown: handleKeyDown,
-  onLinkClick: (href) => setStatus(`リンク先: ${href}（プレビューではリンクを開きません）`),
+  onLinkClick: (href) => void run(() => openLink(href, (anchor) => goToAnchor(anchor, true))),
 });
-initOutline($("outline"), (line) => goToLine(editor, line));
+initOutline($("outline"), (line) => moveToLine(line));
 initToolbar($("toolbar"), () => editor, () => (current.path ? dirname(current.path) : null));
 initFile(editor, updateTitle, () => {
   clearImageCache();
+  pendingLine = null;
   scheduleRender(0);
 });
 
@@ -354,5 +386,9 @@ applyLayout();
 editor.focus();
 
 // 「プログラムから開く」などでファイルを指定して起動された場合は、そのファイルを開く
-const startupFile = await invoke<string | null>("get_startup_file");
-if (startupFile) await run(() => openDocument(startupFile));
+const startup = await invoke<{ path: string; anchor: string } | null>("get_startup_file");
+if (startup) {
+  await run(() => openDocument(startup.path));
+  // ほかの文書のリンクから開かれた場合は、リンク先の見出しへ移動する
+  if (startup.anchor) goToAnchor(startup.anchor);
+}

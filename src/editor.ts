@@ -22,6 +22,7 @@ import { tags } from "@lezer/highlight";
 import type { Settings } from "./settings";
 import { lineSelect } from "./lineSelect";
 import { listEditing } from "./lists";
+import { linkClick } from "./links";
 import { frontMatterLineCount } from "./markdown";
 
 const lineNumbersC = new Compartment();
@@ -130,6 +131,8 @@ export interface EditorCallbacks {
   onChange: () => void;
   /** スクロールしたとき */
   onScroll: () => void;
+  /** リンクが Ctrl+クリックされたとき */
+  onLinkClick: (href: string) => void;
 }
 
 let extensions: Extension[] = [];
@@ -139,6 +142,7 @@ function buildExtensions(settings: Settings, callbacks: EditorCallbacks, extraKe
     extraKeys,
     listEditing, // 箇条書きの番号の繰り上げ・Enter / Shift+Enter・折り返しのぶら下げ
     lineSelect, // 行番号（または本文の左端）のクリック・ドラッグで行全体を選択
+    linkClick(callbacks.onLinkClick), // Ctrl+クリックでリンクを開く
     lineNumbersC.of(lineNumberExtension(settings.lineNumbers)),
     highlightSpecialChars(),
     history(),

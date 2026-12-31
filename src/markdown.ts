@@ -50,6 +50,52 @@ function collectHeadings(tokens: Token[]): Heading[] {
   return headings;
 }
 
+// ---------- リンク ----------
+
+/** リンクを調べるための markdown-it（表示には使わない） */
+const linkParser = createMarkdown(false, false);
+
+/** 見出しの文言から、リンク先として使う名前を作る（GitHub と同じ規則：記号を除き、空白を - にする） */
+function slugify(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, "")
+    .replace(/ /g, "-");
+}
+
+/**
+ * 「#見出し」のリンク先の行（0 始まり）を返す。見つからなければ null。
+ * 同じ文言の見出しが複数あるときは、2 つ目以降を「見出し-1」「見出し-2」…とする。
+ * 見出しに無ければ、本文の HTML に書かれた id（または name）を探す。
+ */
+export function findAnchorLine(source: string, anchor: string): number | null {
+  if (!anchor) return 0;
+  const names = new Map<string, number>();
+  for (const { text, line } of collectHeadings(linkParser.parse(splitFrontMatter(source).body, {}))) {
+    const base = slugify(text);
+    let name = base;
+    for (let i = 1; names.has(name); i++) name = `${base}-${i}`;
+    names.set(name, line);
+  }
+  const line = names.get(anchor.toLowerCase()) ?? names.get(slugify(anchor));
+  if (line !== undefined) return line;
+
+  const escaped = anchor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const index = source.search(new RegExp(`<[^<>]*\\s(?:id|name)\\s*=\\s*(["']?)${escaped}\\1[\\s/>]`));
+  return index < 0 ? null : source.slice(0, index).split("\n").length - 1;
+}
+
+/** 1 行の中に、そのまま書かれたアドレス（https://... など）を探す */
+export function findBareLinks(text: string): { from: number; to: number; url: string }[] {
+  return (linkParser.linkify.match(text) ?? []).map((m) => ({ from: m.index, to: m.lastIndex, url: m.url }));
+}
+
+/** Markdown のアドレスに含まれる「\\(」や「&amp;」を元の文字に戻す */
+export function unescapeMarkdown(text: string): string {
+  return linkParser.utils.unescapeAll(text);
+}
+
 /** 文書内の HTML から取り除く要素（外部読み込み・画面遷移・フォーム送信につながるもの） */
 const FORBID_TAGS = ["base", "link", "meta", "iframe", "frame", "frameset", "object", "embed", "form", "portal"];
 

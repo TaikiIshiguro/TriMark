@@ -115,15 +115,16 @@ function isBlankDocument(): boolean {
  * ファイルを開く。path を省略するとファイル選択ダイアログを表示する。
  * 今のウィンドウで文書を開いている（または書きかけの）ときは、新しいウィンドウで開く。
  * 今の文書には手を付けないので、未保存の確認は不要。
+ * anchor は、新しいウィンドウで開いたあとに移動する見出し（リンクから開くとき）。
  */
-export async function openDocument(path?: string): Promise<void> {
+export async function openDocument(path?: string, anchor = ""): Promise<void> {
   const target =
     path ?? (await open({ title: "ファイルを開く", multiple: false, directory: false, filters: MARKDOWN_FILTER }));
   if (!target) return;
   try {
     if (target === current.path) return; // 今のウィンドウで開いているファイル
     if (!isBlankDocument()) {
-      await invoke("open_in_new_window", { path: target });
+      await invoke("open_in_new_window", { path: target, anchor });
       return;
     }
     const file = await invoke<TextFile>("read_markdown", { path: target });
